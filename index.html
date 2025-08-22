@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real-Time Multilingual Captions</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    #canvas {
+      transform: scaleX(-1); /* Mirror effect */
+      border-radius: 1rem;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+    }
+  </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen">
+
+  <h1 class="text-3xl font-bold text-blue-400 mb-4">🎙️ Live Voice Captioning</h1>
+
+  <!-- Language Selector -->
+  <select id="language" class="mb-4 px-4 py-2 rounded bg-gray-800 text-white">
+    <option value="en">English</option>
+    <option value="hi">Hindi</option>
+    <option value="ta">Tamil</option>
+    <option value="te">Telugu</option>
+    <option value="kn">Kannada</option>
+    <option value="ml">Malayalam</option>
+  </select>
+
+  <!-- Video + Canvas Overlay -->
+  <div class="relative w-full md:w-3/4 lg:w-1/2">
+    <video id="video" autoplay playsinline muted class="hidden"></video>
+    <canvas id="canvas" class="w-full"></canvas>
+  </div>
+
+  <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const languageSelector = document.getElementById("language");
+
+    let currentCaption = "Waiting for speech...";
+
+    // Show webcam feed
+    navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      .then(stream => {
+        video.srcObject = stream;
+        video.addEventListener("loadedmetadata", () => {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          drawVideo();
+        });
+      })
+      .catch(err => console.error("Error accessing webcam:", err));
+
+    // Draw video + captions on canvas
+    function drawVideo() {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // Caption overlay
+      ctx.font = "28px Arial";
+      ctx.fillStyle = "white";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "black";
+      ctx.lineWidth = 4;
+
+      // Stroke (outline) first
+      ctx.strokeText(currentCaption, canvas.width / 2, canvas.height - 40);
+      // Fill text
+      ctx.fillText(currentCaption, canvas.width / 2, canvas.height - 40);
+
+      requestAnimationFrame(drawVideo);
+    }
+
+    // Connect WebSocket for captions
+    const socket = new WebSocket("ws://localhost:8000/ws/captions");
+
+    socket.onmessage = (event) => {
+      currentCaption = event.data || "Listening...";
+    };
+
+    // Change language dynamically
+    languageSelector.addEventListener("change", async () => {
+      const lang = languageSelector.value;
+      await fetch(`http://localhost:8000/set_language/${lang}`, { method: "POST" });
+    });
+  </script>
+</body>
+</html>

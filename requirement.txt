@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+pyaudio
+vosk
+opencv-python
+argostranslate
+python-multipart
